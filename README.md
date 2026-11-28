@@ -9,6 +9,7 @@ A custom node for **ComfyUI** that integrates the powerful [stable-diffusion.cpp
   - Forces GGML to correctly locate the `ggml-metal.metal` shader files, preventing silent CPU fallbacks.
   - Implements `enable_mmap` and `offload_params_to_cpu` for native zero-copy streaming directly from ssd to Unified Memory. Massively reduces swapping out RAM, preventing OOMs (Out Of Memory) entirely.
 - **Flash Attention**: Greatly speeds up generation and reduces VRAM/RAM load footprint.
+- **Sampler / RNG / Offload Controls**: Exposes the sd.cpp `sampling_method`, `rng_type` and `offload_to_cpu` options directly in the node.
 - **ComfyUI Compatibility**: Fully integrates with ComfyUI's step progress bar, interruption triggers (Cancel button), and robustly translates the output directly into perfectly contiguous standard `IMAGE` tensors, seamlessly compatible with downstream ComfyUI PyTorch nodes.
 
 ## 📦 Installation
@@ -35,6 +36,24 @@ Inside ComfyUI:
 
 3. Select your UNet, CLIP, and VAE.
 4. Set your prompt, resolution, and steps, then click **Queue Prompt**.
+
+### Optional sampler settings
+
+| Option | Values | Default | sd.cpp equivalent |
+| --- | --- | --- | --- |
+| `sampling_method` | `default`, `euler`, `euler_a`, `heun`, `dpm2`, `dpm++2s_a`, `dpm++2m`, `dpm++2mv2`, `ipndm`, `ipndm_v`, `lcm`, `ddim_trailing`, `tcd`, `res_multistep`, `res_2s`, `er_sde`, `euler_cfg_pp`, `euler_a_cfg_pp`, `euler_ge`, `dpm++2m_sde`, `dpm++2m_sde_bt`, `lms` | `default` | `--sampling-method` |
+| `rng_type` | `default`, `cuda`, `cpu` | `default` | `--rng` |
+| `offload_to_cpu` | `true` / `false` | `true` | `--offload-to-cpu` |
+| `sigmas` | preset name or comma separated values | empty | `--sigmas` |
+
+`default` lets sd.cpp pick the sampler for the loaded model. `rng_type` also drives the
+sampler RNG, matching the `--rng` flag of `sd-cli`. Changing `rng_type` or
+`offload_to_cpu` reloads the model, since both are context level settings.
+
+`sigmas` takes one of the named presets of sd.cpp, or a comma separated list of
+values. The presets are `qwen-image-2.1-turbo`, `p-h3-image`, `minimax-h3-image`,
+`hyperflow-h3-flash-4`, `hyperflow-h3-flash-6` and `hyperflow-h3-flash-8`.
+MiniMax-H3-Image needs `minimax-h3-image` and 6 steps.
 
 ## 🔧 Acknowledgements
 Powered by [stable-diffusion.cpp](https://github.com/leejet/stable-diffusion.cpp) and [ggml](https://github.com/ggerganov/ggml).
