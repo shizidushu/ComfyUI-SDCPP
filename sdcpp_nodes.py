@@ -71,12 +71,10 @@ RNG_TYPES = ["default", "cuda", "cpu"]
 MAX_REF_IMAGES = 16
 
 
-def uploaded_images() -> list:
-    """Names of the images in the ComfyUI input folder, empty first for an unset slot."""
-    input_dir = folder_paths.get_input_directory()
-    files = [f for f in os.listdir(input_dir) if os.path.isfile(os.path.join(input_dir, f))]
-    files = folder_paths.filter_files_content_types(files, ["image"])
-    return [""] + sorted(files)
+def images_to_pil(images: torch.Tensor) -> list:
+    """Convert a ComfyUI IMAGE batch [B, H, W, C] into a list of PIL images."""
+    array = np.clip(255.0 * images.cpu().numpy(), 0, 255).astype(np.uint8)
+    return [Image.fromarray(image) for image in array]
 
 
 class SDCppCustomFlux:
@@ -95,8 +93,6 @@ class SDCppCustomFlux:
 
         # Sort so Qwen3 (or any Qwen) automatically bubbles up and becomes the default selection!
         clip_list = sorted(clip_list, key=lambda x: 0 if "qwen" in x.lower() else 1)
-
-        image_options = uploaded_images()
 
         return {
             "required": {
@@ -119,9 +115,9 @@ class SDCppCustomFlux:
                 "offload_to_cpu": ("BOOLEAN", {"default": True}),
                 # Named preset such as "minimax-h3-image" or a comma separated list of values
                 "sigmas": ("STRING", {"default": ""}),
-                # Reference image slots, each one an upload field for a single image
+                # Reference image slots, each one takes an image from a Load Image node
                 **{
-                    f"picture_{i + 1}": (image_options, {"image_upload": True})
+                    f"picture_{i + 1}": ("IMAGE",)
                     for i in range(MAX_REF_IMAGES)
                 },
             }
@@ -216,14 +212,14 @@ class SDCppCustomFlux:
             else:
                 pbar.update(1)
 
-        # Load the reference images of the filled in slots
+        # Collect the reference images of the connected picture slots
         ref_images = []
-        for name in [picture_1, picture_2, picture_3, picture_4, picture_5, picture_6, picture_7, picture_8,
-                     picture_9, picture_10, picture_11, picture_12, picture_13, picture_14, picture_15, picture_16]:
-            if not name:
+        for picture in [picture_1, picture_2, picture_3, picture_4, picture_5, picture_6, picture_7, picture_8,
+                        picture_9, picture_10, picture_11, picture_12, picture_13, picture_14, picture_15, picture_16]:
+            if picture is None:
                 continue
-            with Image.open(folder_paths.get_annotated_filepath(name)) as img:
-                ref_images.append(img.convert("RGB"))
+            ref_images.extend(images_to_pil(picture))
+        ref_images = ref_images[:MAX_REF_IMAGES]
 
         # FIX: The method is generate_image, not txt2img
         result = self.model.generate_image(

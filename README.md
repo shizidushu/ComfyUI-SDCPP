@@ -55,11 +55,10 @@ values. The presets are `qwen-image-2.1-turbo`, `p-h3-image`, `minimax-h3-image`
 `hyperflow-h3-flash-4`, `hyperflow-h3-flash-6` and `hyperflow-h3-flash-8`.
 MiniMax-H3-Image needs `minimax-h3-image` and 6 steps.
 
-`picture_1` … `picture_16` are upload fields for reference images, used by Flux
-Kontext and MiniMax-H3 Ref2VA. Each slot holds one image, picked from the
-ComfyUI input folder or uploaded through the dropdown. The filled slots are
-passed to the model in slot order, and empty slots are skipped. Leave them
-all empty for plain text to image generation.
+`picture_1` … `picture_16` take reference images, used by Flux Kontext and
+MiniMax-H3 Ref2VA. Connect a `Load Image` node to the slots you want to use;
+the images are passed to the model in slot order and at most 16 of them are
+used. Leave the slots empty for plain text to image generation.
 
 ## 🔧 Acknowledgements
 Powered by [stable-diffusion.cpp](https://github.com/leejet/stable-diffusion.cpp) and [ggml](https://github.com/ggerganov/ggml).
