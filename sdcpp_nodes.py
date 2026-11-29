@@ -3,6 +3,7 @@ import os
 
 import numpy as np
 import torch
+from PIL import Image
 
 import comfy.model_management
 import comfy.utils
@@ -67,6 +68,12 @@ SAMPLING_METHODS = [
 RNG_TYPES = ["default", "cuda", "cpu"]
 
 
+def images_to_pil(images: torch.Tensor) -> list:
+    """Convert a ComfyUI IMAGE batch [B, H, W, C] into a list of PIL images."""
+    array = np.clip(255.0 * images.cpu().numpy(), 0, 255).astype(np.uint8)
+    return [Image.fromarray(image) for image in array]
+
+
 class SDCppCustomFlux:
     def __init__(self):
         self.model = None
@@ -105,6 +112,8 @@ class SDCppCustomFlux:
                 "offload_to_cpu": ("BOOLEAN", {"default": True}),
                 # Named preset such as "minimax-h3-image" or a comma separated list of values
                 "sigmas": ("STRING", {"default": ""}),
+                # Reference images, one per image of the batch
+                "ref_images": ("IMAGE",),
             }
         }
 
@@ -113,7 +122,7 @@ class SDCppCustomFlux:
     CATEGORY = "sampling/sdcpp"
 
     def generate(self, unet_name, vae_name, clip_name, prompt, width, height, steps, cfg_scale, seed, n_threads,
-                 sampling_method="default", rng_type="default", offload_to_cpu=True, sigmas=""):
+                 sampling_method="default", rng_type="default", offload_to_cpu=True, sigmas="", ref_images=None):
 
         # Resolve the actual file paths on your Mac
         unet_path = folder_paths.get_full_path("unet", unet_name)
@@ -204,6 +213,7 @@ class SDCppCustomFlux:
             seed=seed if seed != -1 else 42,
             sample_method=sampling_method,
             sigmas=sigmas.strip() or None,
+            ref_images=images_to_pil(ref_images) if ref_images is not None and ref_images.shape[0] > 0 else None,
             progress_callback=progress_callback
         )
         

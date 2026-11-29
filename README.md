@@ -55,5 +55,9 @@ values. The presets are `qwen-image-2.1-turbo`, `p-h3-image`, `minimax-h3-image`
 `hyperflow-h3-flash-4`, `hyperflow-h3-flash-6` and `hyperflow-h3-flash-8`.
 MiniMax-H3-Image needs `minimax-h3-image` and 6 steps.
 
+`ref_images` takes an `IMAGE` input, one reference image per image of the batch,
+used by Flux Kontext and MiniMax-H3 Ref2VA. Leave it unconnected for plain
+text to image generation.
+
 ## 🔧 Acknowledgements
 Powered by [stable-diffusion.cpp](https://github.com/leejet/stable-diffusion.cpp) and [ggml](https://github.com/ggerganov/ggml).
