@@ -67,11 +67,16 @@ SAMPLING_METHODS = [
 # RNG backends, mirrors RNG_TYPE_MAP.
 RNG_TYPES = ["default", "cuda", "cpu"]
 
+# Reference image slots, exposed as picture_1 .. picture_16.
+MAX_REF_IMAGES = 16
 
-def images_to_pil(images: torch.Tensor) -> list:
-    """Convert a ComfyUI IMAGE batch [B, H, W, C] into a list of PIL images."""
-    array = np.clip(255.0 * images.cpu().numpy(), 0, 255).astype(np.uint8)
-    return [Image.fromarray(image) for image in array]
+
+def uploaded_images() -> list:
+    """Names of the images in the ComfyUI input folder, empty first for an unset slot."""
+    input_dir = folder_paths.get_input_directory()
+    files = [f for f in os.listdir(input_dir) if os.path.isfile(os.path.join(input_dir, f))]
+    files = folder_paths.filter_files_content_types(files, ["image"])
+    return [""] + sorted(files)
 
 
 class SDCppCustomFlux:
@@ -87,10 +92,12 @@ class SDCppCustomFlux:
     def INPUT_TYPES(cls):
         # Because we added .gguf above, these lists will now include your GGUF files!
         clip_list = folder_paths.get_filename_list("clip")
-        
+
         # Sort so Qwen3 (or any Qwen) automatically bubbles up and becomes the default selection!
         clip_list = sorted(clip_list, key=lambda x: 0 if "qwen" in x.lower() else 1)
-        
+
+        image_options = uploaded_images()
+
         return {
             "required": {
                 "unet_name": (folder_paths.get_filename_list("unet"), ),
@@ -112,8 +119,11 @@ class SDCppCustomFlux:
                 "offload_to_cpu": ("BOOLEAN", {"default": True}),
                 # Named preset such as "minimax-h3-image" or a comma separated list of values
                 "sigmas": ("STRING", {"default": ""}),
-                # Reference images, one per image of the batch
-                "ref_images": ("IMAGE",),
+                # Reference image slots, each one an upload field for a single image
+                **{
+                    f"picture_{i + 1}": (image_options, {"image_upload": True})
+                    for i in range(MAX_REF_IMAGES)
+                },
             }
         }
 
@@ -122,7 +132,11 @@ class SDCppCustomFlux:
     CATEGORY = "sampling/sdcpp"
 
     def generate(self, unet_name, vae_name, clip_name, prompt, width, height, steps, cfg_scale, seed, n_threads,
-                 sampling_method="default", rng_type="default", offload_to_cpu=True, sigmas="", ref_images=None):
+                 sampling_method="default", rng_type="default", offload_to_cpu=True, sigmas="",
+                 picture_1=None, picture_2=None, picture_3=None, picture_4=None,
+                 picture_5=None, picture_6=None, picture_7=None, picture_8=None,
+                 picture_9=None, picture_10=None, picture_11=None, picture_12=None,
+                 picture_13=None, picture_14=None, picture_15=None, picture_16=None):
 
         # Resolve the actual file paths on your Mac
         unet_path = folder_paths.get_full_path("unet", unet_name)
@@ -202,6 +216,15 @@ class SDCppCustomFlux:
             else:
                 pbar.update(1)
 
+        # Load the reference images of the filled in slots
+        ref_images = []
+        for name in [picture_1, picture_2, picture_3, picture_4, picture_5, picture_6, picture_7, picture_8,
+                     picture_9, picture_10, picture_11, picture_12, picture_13, picture_14, picture_15, picture_16]:
+            if not name:
+                continue
+            with Image.open(folder_paths.get_annotated_filepath(name)) as img:
+                ref_images.append(img.convert("RGB"))
+
         # FIX: The method is generate_image, not txt2img
         result = self.model.generate_image(
             prompt=prompt,
@@ -213,7 +236,7 @@ class SDCppCustomFlux:
             seed=seed if seed != -1 else 42,
             sample_method=sampling_method,
             sigmas=sigmas.strip() or None,
-            ref_images=images_to_pil(ref_images) if ref_images is not None and ref_images.shape[0] > 0 else None,
+            ref_images=ref_images or None,
             progress_callback=progress_callback
         )
         
